@@ -8,8 +8,8 @@
 // at (frame interval p95 75 ms, 52 frames over 50 ms in 10 s).
 //
 // So the first list a store gets goes in at once (the cards' first frame has it), and every later one
-// goes to the page's idle lane (schedule/lanes.ts): after input and frame work, coalesced to the newest
-// list, never while the page is hidden. A list that waited `STALE_MS` while the page is shown goes in
+// goes to the page's idle lane (schedule/lanes.ts) no sooner than GAP_MS after the last rebuild: after
+// input and frame work, coalesced to the newest list, never while the page is hidden. A list that waited `STALE_MS` while the page is shown goes in
 // then anyway, so a card's state is never more than that behind under a stream that keeps the frame
 // lane busy.
 import { useLayoutEffect, useRef } from "react";
@@ -18,47 +18,73 @@ import type { AcpmuxSessionEntry } from "./sessionList";
 
 /// How long a shown page's index may lag the list it was given, at most.
 export const STALE_MS = 750;
+/// The least time between two rebuilds: a list that changes 60 times a second costs at most 4.
+export const GAP_MS = 250;
 
 type ListStore = { set(sessions: readonly AcpmuxSessionEntry[]): void };
+type Timers = { set(cb: () => void, ms: number): unknown; clear(id: unknown): void; now(): number };
 
 let nextKey = 0;
 
-/// A feed of one store: `give(list)` hands it a list, at once the first time, then on the idle lane.
+/// A feed of one store: `give(list)` hands it a list, at once the first time; later lists wait until
+/// `GAP_MS` after the last rebuild, then go to the idle lane, coalesced to the newest.
 export function listStoreFeed(
   store: ListStore,
   lanes: () => Lanes = pageLanes,
-  timers: { set(cb: () => void, ms: number): unknown; clear(id: unknown): void } = {
+  timers: Timers = {
     set: (cb, ms) => setTimeout(cb, ms),
     clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    now: () => performance.now(),
   },
 ) {
   const key = `list-store-${(nextKey += 1)}`;
   let fed = false;
+  let last = 0;
+  let pending: readonly AcpmuxSessionEntry[] | undefined;
+  let gap: unknown;
   let stale: unknown;
-  const run = (sessions: readonly AcpmuxSessionEntry[]) => () => {
+  const clear = () => {
+    if (gap !== undefined) timers.clear(gap);
     if (stale !== undefined) timers.clear(stale);
-    stale = undefined;
+    gap = stale = undefined;
+  };
+  const run = () => {
+    const sessions = pending;
+    clear();
+    pending = undefined;
+    if (!sessions) return;
+    last = timers.now();
     store.set(sessions);
+  };
+  const queue = () => {
+    gap = undefined;
+    const lane = lanes();
+    lane.idle(key, run);
+    // Hidden, the lane holds it until the page shows; shown, it waits at most STALE_MS more.
+    stale ??= timers.set(() => {
+      stale = undefined;
+      if (globalThis.document?.visibilityState !== "hidden") lane.flush(key);
+    }, STALE_MS);
   };
   return {
     give(sessions: readonly AcpmuxSessionEntry[]): void {
       if (!fed) {
         // Until a store has a list, its cards draw nothing: the first one is on the frame.
         if (sessions.length > 0) fed = true;
+        last = timers.now();
         store.set(sessions);
         return;
       }
-      const lane = lanes();
-      lane.idle(key, run(sessions));
-      // Hidden, the lane holds it until the page shows; shown, it waits at most STALE_MS.
-      stale ??= timers.set(() => {
-        stale = undefined;
-        if (globalThis.document?.visibilityState !== "hidden") lane.flush(key);
-      }, STALE_MS);
+      const waiting = pending !== undefined;
+      pending = sessions;
+      if (waiting) return;
+      const wait = last + GAP_MS - timers.now();
+      if (wait > 0) gap = timers.set(queue, wait);
+      else queue();
     },
     dispose(): void {
-      if (stale !== undefined) timers.clear(stale);
-      stale = undefined;
+      clear();
+      pending = undefined;
     },
   };
 }

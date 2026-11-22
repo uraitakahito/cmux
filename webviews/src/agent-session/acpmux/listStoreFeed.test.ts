@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Lanes } from "./schedule";
-import { listStoreFeed } from "./listStoreFeed";
+import { GAP_MS, listStoreFeed, STALE_MS } from "./listStoreFeed";
 import type { AcpmuxSessionEntry } from "./sessionList";
 
 /// A lane that holds idle work until the test runs it, and timers the test fires.
@@ -16,12 +16,28 @@ function fakes() {
       }
     },
   } as unknown as Lanes;
-  const timers: (() => void)[] = [];
+  let now = 0;
+  let timers: { at: number; cb: () => void; id: number }[] = [];
+  let ids = 0;
   return {
     idle,
     lanes: () => lanes,
-    timers: { set: (cb: () => void) => timers.push(cb), clear: () => undefined },
-    fire: () => timers.splice(0).forEach((cb) => cb()),
+    timers: {
+      set: (cb: () => void, ms: number) => {
+        timers.push({ at: now + ms, cb, id: (ids += 1) });
+        return ids;
+      },
+      clear: (id: unknown) => void (timers = timers.filter((t) => t.id !== id)),
+      now: () => now,
+    },
+    /// Moves the clock `ms` on and fires the timers due.
+    tick: (ms: number) => {
+      now += ms;
+      for (const t of timers.filter((t) => t.at <= now)) {
+        timers = timers.filter((x) => x !== t);
+        t.cb();
+      }
+    },
   };
 }
 
@@ -34,6 +50,7 @@ test("the first list goes in at once, later ones on the idle lane, coalesced to 
   const feed = listStoreFeed(store, f.lanes, f.timers);
   feed.give(list("a"));
   expect(given).toEqual([["a"]]);
+  f.tick(GAP_MS);
   feed.give(list("a", "b"));
   feed.give(list("a", "b", "c"));
   // Nothing on the frame path: both wait in the idle lane under one key.
@@ -58,8 +75,24 @@ test("a list the idle lane has not run within STALE_MS goes in then", () => {
   const f = fakes();
   const feed = listStoreFeed({ set: (s) => void given.push(s.length) }, f.lanes, f.timers);
   feed.give(list("a"));
+  f.tick(GAP_MS);
   feed.give(list("a", "b"));
-  f.fire();
+  f.tick(STALE_MS);
   expect(given).toEqual([1, 2]);
   expect(f.idle.size).toBe(0);
+});
+
+test("lists given within GAP_MS of a rebuild wait for it, then rebuild once", () => {
+  const given: number[] = [];
+  const f = fakes();
+  const feed = listStoreFeed({ set: (s) => void given.push(s.length) }, f.lanes, f.timers);
+  feed.give(list("a"));
+  feed.give(list("a", "b"));
+  feed.give(list("a", "b", "c"));
+  f.tick(GAP_MS - 1);
+  expect(f.idle.size).toBe(0);
+  f.tick(1);
+  expect(f.idle.size).toBe(1);
+  f.lanes().flush();
+  expect(given).toEqual([1, 3]);
 });
