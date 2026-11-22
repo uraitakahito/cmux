@@ -22,6 +22,24 @@
   padding: 0 var(--ds-space-2);
   color: var(--agent-text);
 }
+/* Short of room in the chat header the count gives way (header/headerSlots.ts `needsYouCount`): the button is a
+   plain tool again, its open asks marked by the dot on its corner. */
+.acpmux-header-tool.acpmux-needs-you-button[data-count]:has(> .acpmux-needs-you-count[data-header-hidden]) {
+  position: relative;
+  width: var(--acpmux-header-tool-size, var(--grid-pill, 24px));
+  gap: 0;
+  padding: 0;
+}
+.acpmux-header-tool.acpmux-needs-you-button[data-count]:has(> .acpmux-needs-you-count[data-header-hidden])::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acpmux-needs-you-mark);
+}
 .acpmux-needs-you-count {
   display: inline-flex;
   align-items: center;

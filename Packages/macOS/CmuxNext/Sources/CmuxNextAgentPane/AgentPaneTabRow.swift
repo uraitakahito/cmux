@@ -37,7 +37,7 @@ import CmuxNextSettings
     private var awaitingReport = false
 
     /// The page reported its tools' width, and their `need`: the width less what takes only the row's leftover room
-    /// (the chat's rolling summary, header/tabRow.ts TAB_ROW_ACCESSORY). The need, not the width, is what decides
+    /// (the header's accessory slot, header/headerSlots.ts: the rolling summary and the like). The need, not the width, is what decides
     /// whether a pane offers the row: a summary measured in a wide pane made the tools need more than half of the row
     /// once the pane was split, and the chat's tools dropped to a second row under the tabs (Leo 2026-11-22: "the icons
     /// on the top right have gotten displaced due to putting things on a line"). A page that sends no need (older) has
