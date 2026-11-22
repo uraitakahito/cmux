@@ -346,7 +346,10 @@ final class SidebarListView: NSView {
     }
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        // A move between a 1x and a 2x screen changes the pixel grid the rows sit on (`metrics`).
+        relayoutForPixelGrid()
+    }
+    /// A first window, or a move between a 1x and a 2x screen, changes the pixel grid the rows sit on (`metrics`).
+    private func relayoutForPixelGrid() {
         guard let scale = window?.backingScaleFactor, scale != laidOutScale else { return }
         laidOutScale = scale
         reload(animated: false)
@@ -356,6 +359,7 @@ final class SidebarListView: NSView {
         // A move to another window (or none) ends this list's card only.
         hoverCards.unregister(hoverCard)
         if window != nil { hoverCards.register(hoverCard) }
+        relayoutForPixelGrid()
         guard observedWindow !== window else { return }
         let center = NotificationCenter.default
         if let occlusionObserver { center.removeObserver(occlusionObserver) }
@@ -398,13 +402,7 @@ final class SidebarListView: NSView {
         var pending: [NSView] = subviews.reversed()
         while let view = pending.popLast() {
             (view as? WorkspaceRowView)?.isNeedsYouWindowVisible = visible // its glow's breath (WorkspaceRowView+NeedsYouGlow)
-            if let indicator = view as? StatusIndicatorView {
-                indicator.isWindowVisible = visible
-            } else if let beam = view as? SidebarAgentBeamView {
-                beam.setWindowVisible(visible) // `experiments.agentBadges` beam: no lap in a covered window
-            } else {
-                pending.append(contentsOf: view.subviews.reversed())
-            }
+            if let indicator = view as? StatusIndicatorView { indicator.isWindowVisible = visible } else { pending.append(contentsOf: view.subviews.reversed()) }
         }
     }
     /// Loops turned on or off: each glowing row's breath starts or stops (WorkspaceRowView+NeedsYouGlow).
