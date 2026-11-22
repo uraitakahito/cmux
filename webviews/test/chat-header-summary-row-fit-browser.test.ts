@@ -74,7 +74,7 @@ await requireBrowserLane("chat-header-summary-row-fit-browser.test.ts", async ()
   const sessionFor = (sessionId: string) => ({
     sessionId,
     cwd: "/home/dev/uploader",
-    title: "claude-sr2-coord-old",
+    title: "release-coordinator",
     harness: "claude",
     family: "claude",
     status: "idle",
@@ -83,8 +83,8 @@ await requireBrowserLane("chat-header-summary-row-fit-browser.test.ts", async ()
     ...(sessionId === SUMMED
       ? {
           rollingSummary: {
-            text: "I posted cosmic-gray's 14-day permission-stall history on lw#7645 (https://linear.app/lw/7645)",
-            next: "Wait for Lawrence's read",
+            text: "I posted the build host's 14-day permission-stall history on the tracking issue (https://example.com/issues/7645)",
+            next: "Wait for the owner's read",
           },
         }
       : {}),
@@ -303,7 +303,7 @@ await requireBrowserLane("chat-header-summary-row-fit-browser.test.ts", async ()
     await page.evaluate((at) => {
       const strip = document.createElement("div");
       strip.style.cssText = `position:fixed;left:0;top:0;width:${at.strip.right}px;height:${at.strip.bottom}px;z-index:99999;display:flex;align-items:center;gap:4px;padding:0 6px;box-sizing:border-box;background:rgba(127,127,127,.12);font:12px system-ui;color:#888;pointer-events:none;overflow:hidden`;
-      strip.innerHTML = `<span style="flex:0 1 160px;min-width:40px;height:20px;border-radius:6px;background:rgba(127,127,127,.25);padding:0 8px;line-height:20px;white-space:nowrap;overflow:hidden">claude-sr2-coord-old</span><span style="flex:0 1 160px;min-width:40px;height:20px;border-radius:6px;background:rgba(127,127,127,.15);padding:0 8px;line-height:20px;white-space:nowrap;overflow:hidden">Terminal</span><span style="flex:none">+</span>`;
+      strip.innerHTML = `<span style="flex:0 1 160px;min-width:40px;height:20px;border-radius:6px;background:rgba(127,127,127,.25);padding:0 8px;line-height:20px;white-space:nowrap;overflow:hidden">release-coordinator</span><span style="flex:0 1 160px;min-width:40px;height:20px;border-radius:6px;background:rgba(127,127,127,.15);padding:0 8px;line-height:20px;white-space:nowrap;overflow:hidden">Terminal</span><span style="flex:none">+</span>`;
       // A chat out of the row is laid under the strip: its page one strip lower.
       if (!at.shared) document.body.style.transform = `translateY(${at.strip.bottom}px)`;
       document.documentElement.append(strip);

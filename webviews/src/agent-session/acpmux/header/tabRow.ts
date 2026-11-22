@@ -109,7 +109,7 @@ export function useTabRowRoot(shell: HTMLElement | null, inTabRow: boolean): voi
 export const TAB_ROW_ACCESSORY = "data-tab-row-accessory";
 /// Narrower than this an accessory says nothing worth its place, and the row hides it whole rather than cut it to a
 /// few letters.
-export const TAB_ROW_ACCESSORY_MIN = 96;
+export const TAB_ROW_ACCESSORY_MIN = 160;
 
 /// What the tools take of a row: `width` all of it, `need` without accessories, `room` the most the accessories may
 /// take (the half of the row the strip gives up, less the need), 0 when that is under ``TAB_ROW_ACCESSORY_MIN``.
