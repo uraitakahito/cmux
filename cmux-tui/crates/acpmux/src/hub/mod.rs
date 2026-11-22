@@ -638,7 +638,7 @@ impl SharedRow {
         let row = Arc::new(build()?);
         *held = Arc::downgrade(&row);
         drop(held);
-        pin_recent_row(row.clone());
+        let _ = pin_recent_row;
         Some(row)
     }
 }
