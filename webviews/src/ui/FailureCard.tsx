@@ -31,6 +31,8 @@ export interface FailureCardProps {
   primary: FailureAction;
   /** Quiet, beside the primary: Show log (disclosed layout: opens or closes the cause). */
   secondary?: FailureAction;
+  /** Disclosed layout: the secondary's label while the cause is open ("Hide log"). */
+  secondaryOpenLabel?: string;
   className?: string;
 }
 
@@ -43,7 +45,7 @@ function Mark() {
   );
 }
 
-export function FailureCard({ layout = "card", title, cause, primary, secondary, className }: FailureCardProps) {
+export function FailureCard({ layout = "card", title, cause, primary, secondary, secondaryOpenLabel, className }: FailureCardProps) {
   const [open, setOpen] = useState(false);
   const causeId = useId();
   const disclosed = layout === "disclosed";
@@ -73,7 +75,7 @@ export function FailureCard({ layout = "card", title, cause, primary, secondary,
             aria-controls={disclosed && open ? causeId : undefined}
             onClick={disclosed ? () => setOpen((value) => !value) : secondary.onSelect}
           >
-            {secondary.label}
+            {disclosed && open && secondaryOpenLabel ? secondaryOpenLabel : secondary.label}
           </Button>
         )}
       </div>

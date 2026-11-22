@@ -10,7 +10,9 @@ import { componentEntry } from "../gallery/format";
 import type { ComponentVariant } from "../gallery/format";
 import type { Play } from "../gallery/play";
 import { AlertCircle } from "../agent-session/acpmux/conversation/icons";
+import { HarnessHealthNotice } from "../agent-session/acpmux/HarnessHealthNotice";
 import { HostError } from "../agent-session/acpmux/HostError";
+import { NoticeSlot } from "../agent-session/acpmux/NoticeSlot";
 import { StartFailure } from "../agent-session/acpmux/newtab/StartFailure";
 import { FailureCard, type FailureCardLayout } from "./FailureCard";
 
@@ -59,20 +61,17 @@ function Now({ kind }: { kind: Kind }) {
   if (kind === "host") return <HostError message="Update cmux to open this chat, then Retry." onRetry={noop} />;
   if (kind === "signin")
     return (
-      <output className="acpmux-host-error acpmux-harness-notice" data-harness-notice="signedOut">
-        <div className="acpmux-host-error-card">
-          <p className="acpmux-host-error-message">Claude Code is signed out.</p>
-          <div className="acpmux-host-error-actions">
-            <button type="button" data-notice-action="dismiss">
-              Not Now
-            </button>
-            <button type="button" data-notice-action="login">
-              Sign in to Claude Code
-            </button>
-          </div>
-        </div>
-      </output>
+      <NoticeSlot>
+        <HarnessHealthNotice
+          health={{ id: "claude", auth: "signedOut", login: "claude /login" }}
+          harness="claude"
+          name="Claude Code"
+          open={noop}
+          native={() => Promise.resolve({})}
+        />
+      </NoticeSlot>
     );
+  // The turn card as TurnRows.tsx TurnFailure draws the agentExited card (its markup, without the pane).
   return (
     <div className="cv-turn-note cv-turn-error cv-turn-error--card" data-failure-kind="agentExited">
       <span className="cv-turn-error__cause">
@@ -106,7 +105,7 @@ function FailureGallery({ kind, layout }: Props) {
         title={copy.title}
         cause={copy.cause}
         primary={{ label: copy.fix, onSelect: noop }}
-        {...(layout === "card" ? {} : { secondary: { label: copy.log, onSelect: noop } })}
+        {...(layout === "card" ? {} : { secondary: { label: copy.log, onSelect: noop }, secondaryOpenLabel: "Hide log" })}
       />
     </div>
   );
