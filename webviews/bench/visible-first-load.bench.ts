@@ -86,7 +86,7 @@ function printTop(profile: { nodes: any[]; samples: number[]; timeDeltas: number
     const name = `${f.functionName || "(anon)"} ${String(f.url).split("/").pop()}:${f.lineNumber}`;
     self.set(name, (self.get(name) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000);
   });
-  for (const [name, ms] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 15))
+  for (const [name, ms] of Array.from(self).sort((a, b) => b[1] - a[1]).slice(0, 15))
     console.log(`VISIBLE-FIRST-PROFILE ${Math.round(ms)} ms ${name}`);
 }
 
