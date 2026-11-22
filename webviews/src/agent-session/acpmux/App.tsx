@@ -12092,8 +12092,8 @@ function AcpmuxPane({ initialChat }: { initialChat?: InitialChat }) {
     if (!freshChat || !tourCwd || draft?.trim() || emptyStartsDismissed) return undefined;
     const folder = tourCwd.replace(/(.)\/+$/, "$1");
     const lastPrompt = newTabFolderSessions
-      .filter((session) => session.cwd?.replace(/(.)\/+$/, "$1") === folder && session.lastPrompt?.trim())
-      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0]?.lastPrompt;
+      .filter((session) => session.cwd?.replace(/(.)\/+$/, "$1") === folder && session.recentPrompt?.trim())
+      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0]?.recentPrompt;
     const starts: EmptyStateStart[] = [];
     if (lastPrompt)
       starts.push({ label: lastPrompt, onPick: () => void callNative("chat.send", { text: lastPrompt }) });
