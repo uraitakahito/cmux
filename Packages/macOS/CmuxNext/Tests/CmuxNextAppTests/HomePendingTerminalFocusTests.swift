@@ -67,8 +67,9 @@ struct HomePendingTerminalFocusTests {
             let coordinator = services.keyRouter.creationInputCoordinator
             coordinator.holdLimit = .seconds(15) // the keys must reach the terminal because it showed, not at the hold's bound
             #expect(!coordinator.isHolding(in: shell), "a key hold was open before the request")
-            let holds = shell.makeFirstResponder(holder) && shell.firstResponder === holder
-            try #require(holds, "the test view did not take the keyboard")
+            let made = shell.makeFirstResponder(holder)
+            let holds = made && shell.firstResponder === holder
+            try #require(holds, "the test view did not take the keyboard: made \(made), holder window \(String(describing: holder.window)), host window \(String(describing: host.window)), shell \(shell), host hidden \(host.isHiddenOrHasHiddenAncestor), \(state())")
 
             // The person's new workspace with one terminal (a terminal-first Cmd-N; `command` makes it a terminal, not
             // the New Tab page a person's New Workspace opens by default).
