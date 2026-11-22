@@ -1,0 +1,10 @@
+{"envs":[["light","none"],["dark","none"]],
+ "shots":[
+  {"name":"video-link-click","entry":"agent-pane.inline-media","variant":"video-link-click","width":900,"height":640,"deviceScaleFactor":2},
+  {"name":"video-in-sentence","entry":"agent-pane.inline-media","variant":"video-in-sentence","width":760,"height":620,"deviceScaleFactor":2},
+  {"name":"video-pair","entry":"agent-pane.inline-media","variant":"video-pair","width":760,"height":480,"deviceScaleFactor":2},
+  {"name":"video-compare","entry":"agent-pane.inline-media","variant":"video-compare","width":1100,"height":640,"deviceScaleFactor":2},
+  {"name":"video-compare-stacked","entry":"agent-pane.inline-media","variant":"video-compare-stacked","width":900,"height":760,"deviceScaleFactor":2},
+  {"name":"video-viewer-controls","entry":"agent-pane.inline-media","variant":"video-viewer-controls","width":900,"height":640,"deviceScaleFactor":2},
+  {"name":"image-in-code","entry":"agent-pane.inline-media","variant":"image-in-code","width":760,"height":480,"deviceScaleFactor":2}
+ ]}
