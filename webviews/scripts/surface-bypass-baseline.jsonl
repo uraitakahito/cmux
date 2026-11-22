@@ -10,7 +10,6 @@
 {"file":"agent-session/acpmux/backgroundTasks/BackgroundTaskCard.tsx","kind":"raw-button","count":2}
 {"file":"agent-session/acpmux/BrowseFailure.tsx","kind":"raw-button","count":2}
 {"file":"agent-session/acpmux/browser/BrowserSidebar.tsx","kind":"raw-button","count":4}
-{"file":"agent-session/acpmux/browser/BrowserSidebar.tsx","kind":"title-attribute","count":3}
 {"file":"agent-session/acpmux/changes/GitActions.tsx","kind":"raw-button","count":7}
 {"file":"agent-session/acpmux/changes/GitActions.tsx","kind":"title-attribute","count":1}
 {"file":"agent-session/acpmux/ChatDisplaySettings.tsx","kind":"raw-button","count":1}
@@ -138,7 +137,7 @@
 {"file":"agent-session/acpmux/conversation/SessionStartNote.tsx","kind":"title-attribute","count":1}
 {"file":"agent-session/acpmux/conversation/ShellBlock.tsx","kind":"title-attribute","count":1}
 {"file":"agent-session/acpmux/conversation/SinceDivider.tsx","kind":"raw-button","count":3}
-{"file":"agent-session/acpmux/conversation/SinceDivider.tsx","kind":"title-attribute","count":1}
+{"file":"agent-session/acpmux/conversation/SinceDivider.tsx","kind":"title-attribute","count":2}
 {"file":"agent-session/acpmux/conversation/SubsessionCallCard.tsx","kind":"raw-button","count":1}
 {"file":"agent-session/acpmux/conversation/TableBlock.tsx","kind":"raw-button","count":1}
 {"file":"agent-session/acpmux/conversation/TableBlock.tsx","kind":"title-attribute","count":1}
@@ -214,7 +213,7 @@
 {"file":"agent-session/acpmux/HostError.tsx","kind":"raw-button","count":4}
 {"file":"agent-session/acpmux/HostError.tsx","kind":"title-attribute","count":1}
 {"file":"agent-session/acpmux/icons/ToolbarIconsGallery.tsx","kind":"raw-button","count":1}
-{"file":"agent-session/acpmux/Inspector.tsx","kind":"raw-button","count":6}
+{"file":"agent-session/acpmux/Inspector.tsx","kind":"raw-button","count":7}
 {"file":"agent-session/acpmux/ledger/LedgerScreen.tsx","kind":"raw-button","count":3}
 {"file":"agent-session/acpmux/LiveChatChoice.tsx","kind":"raw-button","count":2}
 {"file":"agent-session/acpmux/MachineLinkStatus.tsx","kind":"raw-button","count":1}
@@ -263,6 +262,7 @@
 {"file":"agent-session/acpmux/PaneBoundary.tsx","kind":"raw-button","count":1}
 {"file":"agent-session/acpmux/PaneNotices.tsx","kind":"raw-button","count":1}
 {"file":"agent-session/acpmux/PeerCopyBanner.tsx","kind":"raw-button","count":2}
+{"file":"agent-session/acpmux/PerfPanel.tsx","kind":"title-attribute","count":1}
 {"file":"agent-session/acpmux/PermissionCard.tsx","kind":"raw-button","count":4}
 {"file":"agent-session/acpmux/permissions/Panel.tsx","kind":"raw-button","count":3}
 {"file":"agent-session/acpmux/planBuild/PlanBuildCard.tsx","kind":"raw-button","count":2}
