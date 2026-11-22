@@ -68,6 +68,19 @@
 // bytes the daemon sent. scripts/measure/restart-settled-linux.sh runs it per link beside the terminal's reattach.
 // NO_TAIL=1 serves no kept tail; WIRE_TRACE=1 prints each daemon request as it arrives (ms from the round's start).
 // PANE_SOURCE_REF=<sha> loads that immutable App/direct/hostRetry revision under this same harness for a baseline.
+// Composer chips (Leo, 2026-11-22: "the bypass permissions appears then disappears after it loaded in"; nothing that
+// appeared on a pane's load may disappear and reappear): each frame also reads the chips the layer on top draws (the
+// access chip, the model and effort forms the row fits, the harness mark, the location chips). Per round `vanished`
+// lists each label painted after first content that a later frame lacked (seen, gone and back ms, and the layer of
+// each), `chipChanges` each slot whose label was replaced; each mode prints `CHIPS_VANISHED_JSON {...}`, and GATE=1
+// fails on any vanish. The chat is a Claude Code chat in Bypass permissions: its listed row names only
+// `currentModeId`, the attach's detail and the kept tail carry `modes` (NO_MODES=1: no mode at all, as before).
+// Knobs for the relaunch only (the warm load that writes the copy is untouched):
+//   EARLY_CHANGE=1      acpmux sends the shown chat's `_acpmux/session_changed` (its listed row, no `modes`) right
+//                       after the list answers, and the attach answers only after it;
+//   ATTACH_DELAY_MS=N   the attach answers N ms after it was asked (a slow daemon);
+//   PRESS=key|click|wheel  one input (Shift, a click in the transcript, a wheel up) 100 ms after first content,
+//                       while the copy shows: a press ends the copy (chatSnapshot/live.ts `reportChatSnapshot`).
 /// <reference types="bun" />
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -234,12 +247,41 @@ const REPORTED = {
     },
   ],
 };
-const { events, session } = papercutEvents({
+const { events, session: listedBase } = papercutEvents({
   turns: TURNS,
   running: RUNNING,
   session: REPORTED,
   ...(CONTENT === "rich" ? { answer: richAnswer } : {}),
 });
+/// The chat is a Claude Code chat in Bypass permissions, as Leo's was ("the bypass permissions appears then
+/// disappears after it loaded in", 2026-11-22): its listed row (`_acpmux/watch`, `session_changed`) names only
+/// `currentModeId`, as acpmux's list rows do; the attach's detail carries the harness's `modes` (Claude Code's
+/// menu, harnessModes.ts), and the kept tail the summary the page held (direct.ts `currentTail`), modes
+/// included. NO_MODES=1 serves the summary with no mode at all, as this bench did before.
+const NO_MODES = process.env.NO_MODES === "1";
+const CLAUDE_MODES = {
+  availableModes: [
+    { id: "auto", name: "Auto", description: "Claude handles permission decisions" },
+    { id: "default", name: "Manual", description: "Always ask before making changes" },
+    { id: "acceptEdits", name: "Accept edits", description: "Automatically accept all file edits" },
+    { id: "plan", name: "Plan", description: "Create a plan before making changes" },
+    { id: "bypassPermissions", name: "Bypass permissions", description: "Accepts all permissions" },
+  ],
+  currentModeId: "bypassPermissions",
+};
+const listedRow: Record<string, unknown> = NO_MODES ? listedBase : { ...listedBase, currentModeId: "bypassPermissions" };
+const session: Record<string, unknown> = NO_MODES ? listedBase : { ...listedRow, modes: CLAUDE_MODES };
+/// EARLY_CHANGE=1: on a relaunch, acpmux sends a `_acpmux/session_changed` for the shown chat (its whole listed
+/// row, no `modes`) right after the list (`_acpmux/watch`) answers, and holds the attach's answer until it has.
+const EARLY_CHANGE = process.env.EARLY_CHANGE === "1";
+/// ATTACH_DELAY_MS=N: on a relaunch, the attach answers N ms after it was asked (a slow daemon).
+const ATTACH_DELAY_MS = Number(process.env.ATTACH_DELAY_MS ?? 0);
+if (!Number.isFinite(ATTACH_DELAY_MS) || ATTACH_DELAY_MS < 0) throw new Error("ATTACH_DELAY_MS must be >= 0");
+/// PRESS=key|click|wheel: on a relaunch, one input 100 ms after first content while the copy shows (Shift, a
+/// click in the transcript, a wheel up there): a press ends the copy (chatSnapshot/live.ts `reportChatSnapshot`).
+const PRESS = process.env.PRESS ?? "";
+if (PRESS && !["key", "click", "wheel"].includes(PRESS)) throw new Error("PRESS must be key, click or wheel");
+const PRESS_AFTER_MS = 100;
 /// The newest page before `beforeSeq`, oldest first, and whether older ones remain: the page the daemon
 /// answers an attach or an older-history read with, cut by count and by `maxBytes` (daemonPage.ts).
 const newest = (limit: number, beforeSeq = Infinity, maxBytes?: unknown) =>
@@ -266,7 +308,7 @@ const answer = (method: string, params: Record<string, unknown> = {}): unknown =
         _meta: { acpmux: { origin: "local", extensions: [], operations: [] } },
       };
     case "_acpmux/watch":
-      return { sessions: [session] };
+      return { sessions: [listedRow] };
     case "_acpmux/attach": {
       // As the daemon does: the newest `limit` events within `maxBytes`, and hasMore while older ones remain.
       const { page, hasMore } = newest(Number(params.limit ?? 400), Infinity, params.maxBytes);
@@ -298,8 +340,87 @@ type Painted = FrameRecord & {
   bottomText: string;
   /// The live root was held clear (opacity 0) with no copy over it: nothing of the chat showed.
   rootHidden: boolean;
+  /// The composer's chips the layer on top drew (`readChips` in recordFrames).
+  chips: Chip[];
 };
-type LayoutShiftSeen = { at: number; value: number; moved: { node: string; from: number[]; to: number[] }[] };
+/// One composer chip as painted: its slot (access, model, effort, harness, location:KIND) and its visible words.
+type Chip = { slot: string; label: string };
+/// The layer a frame was read from: the copy, the live page, or nothing (the live root held clear, no copy).
+type Layer = "copy" | "live" | "hidden";
+const layerOf = (frame: Painted): Layer => (frame.copyShown ? "copy" : frame.rootHidden ? "hidden" : "live");
+/// A chip label painted after first content and then absent from a later frame (Leo, 2026-11-22: "the bypass
+/// permissions appears then disappears after it loaded in"): when it first showed, when it went and came back
+/// (null: it never did), the layer of each of those frames, and what its slot showed instead (null: nothing).
+type ChipVanish = {
+  slot: string;
+  label: string;
+  seenMs: number;
+  seenLayer: Layer;
+  goneMs: number;
+  goneLayer: Layer;
+  slotThen: string | null;
+  backMs: number | null;
+  backLayer: Layer | null;
+};
+/// A slot whose label was replaced by another from one frame to the next (a placeholder, then the real one).
+type ChipChange = { slot: string; from: string; to: string; atMs: number; fromLayer: Layer; toLayer: Layer };
+type ChipReport = { vanished: ChipVanish[]; vanishedLabels: string[]; chipChanges: ChipChange[] };
+/// The composer's chips over one load's frames from its first content on: each label's disappearances, and
+/// each slot's label changes. A load that holds its chips from first content has neither.
+function chipReport(frames: Painted[], firstContentMs: number | null): ChipReport {
+  const vanished: ChipVanish[] = [];
+  const chipChanges: ChipChange[] = [];
+  if (firstContentMs === null) return { vanished, vanishedLabels: [], chipChanges };
+  const key = (chip: Chip) => `${chip.slot}\u0000${chip.label}`;
+  const firstSeen = new Map<string, { at: number; layer: Layer }>();
+  const away = new Map<string, ChipVanish>();
+  let previous: Painted | undefined;
+  for (const frame of frames) {
+    if (frame.t < firstContentMs) continue;
+    const layer = layerOf(frame);
+    const now = new Map(frame.chips.map((chip) => [key(chip), chip]));
+    for (const [id, chip] of now) {
+      if (!firstSeen.has(id)) firstSeen.set(id, { at: frame.t, layer });
+      const gone = away.get(id);
+      if (gone) {
+        gone.backMs = Math.round(frame.t);
+        gone.backLayer = layer;
+        away.delete(id);
+      }
+      const before = previous?.chips.find((one) => one.slot === chip.slot);
+      if (before && before.label !== chip.label && !now.has(key(before)))
+        chipChanges.push({
+          slot: chip.slot,
+          from: before.label,
+          to: chip.label,
+          atMs: Math.round(frame.t),
+          fromLayer: layerOf(previous!),
+          toLayer: layer,
+        });
+    }
+    for (const chip of previous?.chips ?? []) {
+      const id = key(chip);
+      if (now.has(id) || away.has(id)) continue;
+      const first = firstSeen.get(id)!;
+      const gone: ChipVanish = {
+        slot: chip.slot,
+        label: chip.label,
+        seenMs: Math.round(first.at),
+        seenLayer: first.layer,
+        goneMs: Math.round(frame.t),
+        goneLayer: layer,
+        slotThen: frame.chips.find((one) => one.slot === chip.slot)?.label ?? null,
+        backMs: null,
+        backLayer: null,
+      };
+      vanished.push(gone);
+      away.set(id, gone);
+    }
+    previous = frame;
+  }
+  return { vanished, vanishedLabels: [...new Set(vanished.map((one) => `${one.slot}: ${one.label}`))], chipChanges };
+}
+type LayoutShiftSeen ={ at: number; value: number; moved: { node: string; from: number[]; to: number[] }[] };
 type Recording = {
   frames: Painted[];
   /// The layout-shift entries' sum over the recording (none with recent input).
@@ -454,8 +575,57 @@ function recordFrames({ windowMs, latest, hostTag }: { windowMs: number; latest:
     scrollTop: number | null;
     bottomText: string;
     rootHidden: boolean;
+    chips: Chip[];
   };
   let stopped = false;
+  /// Painted: a box, and no ancestor up to the layer's root hidden or clear.
+  const painted = (element: Element): boolean => {
+    const box = element.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return false;
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const words = (element: Element) =>
+    (element.getAttribute("data-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ");
+  /// The composer's chips as this layer draws them (ComposerPickers.tsx, ModelPicker.tsx, ComposerContext.tsx):
+  /// the access chip (`.acpmux-mode`: AccessMenu or the inert PendingMode), the model and effort forms the row's
+  /// fit shows (`data-fit-part`, a short form drawn from its `data-label`), the harness's mark, the location chips.
+  const readChips = (scope: ParentNode): Chip[] => {
+    const chips: Chip[] = [];
+    const row = Array.from(scope.querySelectorAll(".acpmux-chips")).find(painted);
+    if (row) {
+      for (const mode of Array.from(row.querySelectorAll(".acpmux-mode")).filter(painted)) {
+        const text = Array.from(mode.querySelectorAll(".acpmux-mode-text")).filter(painted).map(words).join(" ");
+        if (text) chips.push({ slot: "access", label: text });
+      }
+      for (const part of ["model", "effort"]) {
+        const text = Array.from(row.querySelectorAll(`[data-fit-part="${part}"]`))
+          .filter(painted)
+          .map(words)
+          .filter(Boolean)
+          .join(" ");
+        if (text) chips.push({ slot: part, label: text });
+      }
+      const mark = Array.from(row.querySelectorAll(".agent-mark")).find(painted);
+      if (mark)
+        chips.push({
+          slot: "harness",
+          label:
+            mark.getAttribute("data-symbol") ??
+            mark.getAttribute("aria-label") ??
+            (mark.getAttribute("src") ?? "").split("/").pop()?.slice(0, 40) ??
+            "mark",
+        });
+    }
+    for (const picker of Array.from(scope.querySelectorAll(".acpmux-location-picker")).filter(painted)) {
+      const text = words(picker);
+      if (text) chips.push({ slot: `location:${picker.getAttribute("data-kind") ?? ""}`, label: text.slice(0, 60) });
+    }
+    return chips;
+  };
   const recording = {
     frames: [] as Frame[],
     layoutShift: 0,
@@ -535,6 +705,7 @@ function recordFrames({ windowMs, latest, hostTag }: { windowMs: number; latest:
       scrollTop: scroller && !rootHidden ? scroller.scrollTop : null,
       bottomText: (rows.at(-1)?.text ?? "").trim().replace(/\s+/g, " ").slice(0, 48),
       rootHidden,
+      chips: rootHidden ? [] : readChips(scope),
     };
   };
   window.cmuxAfterPaint(() => {
@@ -637,6 +808,14 @@ function printProfile(): void {
 type Round = {
   mode: Mode;
   metrics: FrameMetrics;
+  /// The composer's chips over the round (`chipReport`): what vanished after first content, what changed.
+  chips: ChipReport;
+  /// PRESS: the input sent, when (ms from navigation) and whether the copy showed then.
+  press: { kind: string; atMs: number; copyShown: boolean } | null;
+  /// EARLY_CHANGE: when the shown chat's `session_changed` went out (ms from navigation), and how many attaches
+  /// were answered with none sent first (the page asked for no list on that socket).
+  earlyChangeMs: number | null;
+  earlyChangeMissed: number;
   frames: Painted[];
   /// When the live page, with no copy over it, first showed the newest answer (ms from navigation),
   /// else null: a round whose copy never gave way to the read chat has not loaded.
@@ -677,7 +856,24 @@ try {
   let downUntil = 0;
   let wireT0 = 0;
   /// This relaunch's socket timeline (epoch ms).
-  let load = { refused: 0, socketOpenedAt: 0, initializeAnsweredAt: 0, attachAnsweredAt: 0, bytesDown: 0 };
+  let load = {
+    refused: 0,
+    socketOpenedAt: 0,
+    initializeAnsweredAt: 0,
+    attachAnsweredAt: 0,
+    bytesDown: 0,
+    earlyChangeAt: 0,
+    earlyChangeMissed: 0,
+  };
+  /// A relaunch (or reopen) round is loading: EARLY_CHANGE and ATTACH_DELAY_MS apply, not to the warm load.
+  let relaunching = false;
+  /// Per daemon socket: whether its EARLY_CHANGE went out, and the attach answers held until it has.
+  const sockets = new WeakMap<object, { changeSent: boolean; held: (() => void)[] }>();
+  const socketState = (ws: object) => {
+    let state = sockets.get(ws);
+    if (!state) sockets.set(ws, (state = { changeSent: false, held: [] }));
+    return state;
+  };
   /// TRACE: the daemon calls a spare page made before its adopt event.
   const spareCalls: string[] = [];
   let servingSpare = false;
@@ -719,6 +915,54 @@ try {
             // Closed: the page asks again on its next socket.
           }
         };
+        const socket = socketState(ws);
+        if (relaunching && message.method === "_acpmux/attach" && (EARLY_CHANGE || ATTACH_DELAY_MS > 0)) {
+          // EARLY_CHANGE: the attach answers only after the list answered and its change went out;
+          // ATTACH_DELAY_MS: and that long after it was asked.
+          const askedAt = Date.now();
+          const send = () => {
+            const wait = ATTACH_DELAY_MS - (Date.now() - askedAt);
+            if (wait <= 0) return reply();
+            // fixed-wait: the slow attach is the condition ATTACH_DELAY_MS measures; stops with the run.
+            const timer = setTimeout(() => {
+              delayedReplies.delete(timer);
+              reply();
+            }, wait);
+            delayedReplies.add(timer);
+          };
+          if (EARLY_CHANGE && !socket.changeSent) {
+            socket.held.push(send);
+            // A page that never lists on this socket still gets its attach (noted: no early change went out).
+            const timer = setTimeout(() => {
+              delayedReplies.delete(timer);
+              if (!socket.held.includes(send)) return;
+              socket.held.splice(socket.held.indexOf(send), 1);
+              load.earlyChangeMissed += 1;
+              send();
+            }, 5000);
+            delayedReplies.add(timer);
+          } else send();
+          return;
+        }
+        if (relaunching && EARLY_CHANGE && message.method === "_acpmux/watch") {
+          reply();
+          // The shown chat's change, its whole listed row (no `modes`), as acpmux sends one: before the attach.
+          load.earlyChangeAt ||= Date.now();
+          try {
+            ws.send(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                method: "_acpmux/session_changed",
+                params: { kind: "session_info", session: listedRow },
+              }),
+            );
+          } catch {
+            // Closed: the next socket's list sends it again.
+          }
+          socket.changeSent = true;
+          for (const held of socket.held.splice(0)) held();
+          return;
+        }
         // A slow daemon: the socket is up but its handshake answers only once acpmux is ready.
         const delay = message.method === "initialize" && downMode === "slow-init" ? downUntil - Date.now() : 0;
         // fixed-wait: the slow daemon's answer time is the condition this mode measures; stops with the run.
@@ -1149,9 +1393,14 @@ try {
       const frames = got.frames
         .filter((frame) => frame.t >= start.at)
         .map((frame) => ({ ...frame, t: frame.t - start.at }));
+      const metrics = classifyFrames(frames);
       return {
         mode: "reopen-spare",
-        metrics: classifyFrames(frames),
+        metrics,
+        chips: chipReport(frames, metrics.firstContentMs),
+        press: null,
+        earlyChangeMs: null,
+        earlyChangeMissed: 0,
         frames,
         liveLatestMs: got.live > start.at ? got.live - start.at : null,
         layoutShift: got.layoutShift - start.shift,
@@ -1201,13 +1450,44 @@ try {
           isRefused(mode) ? DOWN_MS : 0,
         );
       }
-      load = { refused: 0, socketOpenedAt: 0, initializeAnsweredAt: 0, attachAnsweredAt: 0, bytesDown: 0 };
+      load = {
+        refused: 0,
+        socketOpenedAt: 0,
+        initializeAnsweredAt: 0,
+        attachAnsweredAt: 0,
+        bytesDown: 0,
+        earlyChangeAt: 0,
+        earlyChangeMissed: 0,
+      };
+      relaunching = true;
       // acpmux is up for a reopen: only the page is new; a refusal comes from the host, the daemon is up.
       downMode = isReopen(mode) || isRefused(mode) ? undefined : mode;
       downUntil = isReopen(mode) ? 0 : Date.now() + DOWN_MS;
       const upAt = downUntil;
       wireT0 = Date.now();
       await Promise.all(pages.map((one) => one.goto(url, { waitUntil: "commit" })));
+      // PRESS: one input PRESS_AFTER_MS after the first frame with content, as a person's would be.
+      let press: Round["press"] = null;
+      if (PRESS) {
+        await page.waitForFunction(
+          () => (window as unknown as BenchWindow).__firstLoad.frames.some((frame) => frame.rows.length > 0),
+          undefined,
+          { timeout: windowMs, polling: "raf" },
+        );
+        // fixed-wait: the press's time after first content is the condition PRESS measures.
+        await page.waitForTimeout(PRESS_AFTER_MS);
+        const before = await page.evaluate(() => {
+          const frames = (window as unknown as BenchWindow).__firstLoad.frames;
+          return { atMs: performance.now(), copyShown: frames.at(-1)?.copyShown ?? false };
+        });
+        if (PRESS === "key") await page.keyboard.press("Shift");
+        else if (PRESS === "click") await page.mouse.click(RELAUNCH_VIEWPORT.width / 2, 300);
+        else {
+          await page.mouse.move(RELAUNCH_VIEWPORT.width / 2, 300);
+          await page.mouse.wheel(0, -200);
+        }
+        press = { kind: PRESS, atMs: Math.round(before.atMs), copyShown: before.copyShown };
+      }
       await page.waitForFunction(() => (window as unknown as BenchWindow).__firstLoad.done, undefined, {
         timeout: windowMs + 60_000,
         polling: 250,
@@ -1245,9 +1525,14 @@ try {
       if (mode.startsWith("native-ready") && got.readyAnsweredAt < DOWN_MS - 20)
         throw new Error(`native ready delay was not exercised: ${got.readyAnsweredAt}`);
       const since = (epoch: number) => (epoch ? epoch - got.origin : null);
+      const metrics = classifyFrames(got.frames);
       return {
         mode,
-        metrics: classifyFrames(got.frames),
+        metrics,
+        chips: chipReport(got.frames, metrics.firstContentMs),
+        press,
+        earlyChangeMs: since(load.earlyChangeAt),
+        earlyChangeMissed: load.earlyChangeMissed,
         frames: got.frames,
         liveLatestMs: got.liveLatestAt || null,
         layoutShift: got.layoutShift,
@@ -1273,6 +1558,7 @@ try {
     } finally {
       downMode = undefined;
       downUntil = 0;
+      relaunching = false;
       servedCopy = null;
       if (context === warmContext) for (const one of pages) await one.close();
       else await context.close();
@@ -1441,8 +1727,39 @@ try {
     // recording paints no blank and no shift.
     for (const r of rounds)
       if (r.liveLatestMs === null) console.log("  failed: the live chat never showed the newest answer");
+    // The composer's chips: a label painted after first content never leaves (Leo, 2026-11-22).
+    const chipsRow = {
+      mode,
+      knobs: {
+        earlyChange: EARLY_CHANGE,
+        attachDelayMs: ATTACH_DELAY_MS,
+        press: PRESS || null,
+        noModes: NO_MODES,
+        noTail: NO_TAIL,
+      },
+      vanishedRounds: rounds.filter((r) => r.chips.vanished.length > 0).length,
+      rounds: rounds.map((r) => ({
+        firstContentMs: r.metrics.firstContentMs === null ? null : Math.round(r.metrics.firstContentMs),
+        swapMs: r.swapMs === null ? null : Math.round(r.swapMs),
+        attachMs: r.attachAnsweredMs === null ? null : Math.round(r.attachAnsweredMs),
+        earlyChangeMs: r.earlyChangeMs === null ? null : Math.round(r.earlyChangeMs),
+        earlyChangeMissed: r.earlyChangeMissed,
+        press: r.press,
+        firstChips: r.frames.find((frame) => frame.rows.length > 0)?.chips ?? [],
+        lastChips: r.frames.at(-1)?.chips ?? [],
+        vanished: r.chips.vanished,
+        chipChanges: r.chips.chipChanges,
+      })),
+    };
+    console.log(`CHIPS_VANISHED_JSON ${JSON.stringify(chipsRow)}`);
+    for (const [at, r] of rounds.entries())
+      for (const gone of r.chips.vanished)
+        console.log(
+          `  round ${at + 1} chip vanished: ${gone.slot} "${gone.label}" seen ${gone.seenMs} ms (${gone.seenLayer}), gone ${gone.goneMs} ms (${gone.goneLayer}${gone.slotThen === null ? ", slot empty" : `, slot shows "${gone.slotThen}"`}), back ${gone.backMs === null ? "never" : `${gone.backMs} ms (${gone.backLayer})`}`,
+        );
     const bad = rounds.filter(
       (r) =>
+        r.chips.vanished.length > 0 ||
         r.metrics.blankAfterContent > 0 ||
         r.metrics.shiftFrames > 0 ||
         r.liveLatestMs === null ||
@@ -1451,7 +1768,7 @@ try {
     );
     if (bad.length > 0) failed = true;
     if (TRACE) {
-      const score = (r: Round) => r.metrics.blankAfterContent + r.metrics.shiftFrames;
+      const score = (r: Round) => r.metrics.blankAfterContent + r.metrics.shiftFrames + r.chips.vanished.length;
       const worst = [...rounds].sort(
         (a, b) => score(b) - score(a) || (b.metrics.finalFirstPaintMs ?? 0) - (a.metrics.finalFirstPaintMs ?? 0),
       )[0];
@@ -1472,6 +1789,7 @@ try {
               `bottom ${bottom ? `${bottom.id}@${bottom.top.toFixed(1)}` : "-"} "${frame.bottomText}"`,
               `composer ${composer}`,
               `scrollTop ${frame.scrollTop === null ? "-" : frame.scrollTop.toFixed(0)}`,
+              `chips ${frame.chips.map((chip) => `${chip.slot}=${chip.label}`).join(", ") || "-"}`,
               ...(shifts.has(at) ? [shifts.get(at)!] : []),
             ].join(" | "),
           );
@@ -1545,7 +1863,7 @@ try {
   printProfile();
   if (GATE && failed) {
     console.error(
-      "first-load-after-restart: a round exceeded 2000 ms to transcript, blanked after content, moved it, or never drew live content (GATE=1)",
+      "first-load-after-restart: a round exceeded 2000 ms to transcript, blanked after content, moved it, lost a composer chip it had drawn, or never drew live content (GATE=1)",
     );
     process.exitCode = 1;
   }
