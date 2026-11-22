@@ -46,7 +46,7 @@ export function WidgetPreview({
   }, [mount]);
   const status = useSyncExternalStore(mount.store.subscribeStatus, mount.store.getStatus, mount.store.getStatus);
   return (
-    <div className="nt-widget-card" data-size={size} data-status={status.state}>
+    <div className="nt-widget-card ui-glass" data-size={size} data-status={status.state}>
       {status.state !== "failed" && status.state !== "disconnected" && (
         <SceneRenderer store={mount.store} dispatch={() => undefined} resolveAsset={mount.resolveAsset} />
       )}
