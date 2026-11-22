@@ -198,6 +198,10 @@
       "fallback": "the next member of the pool in .github/runners.json (its reconciler moves the pool when the current member starts nothing); with the variable unset, the selector's default, the pool's first member (tools/fleet-reconcilers/test_runner_pools.py)",
       "after_minutes": 5
     },
+    "CI_OVERFLOW_LINUX": {
+      "fallback": "unset, the cmux-linux pool label; pr-pipeline.yml reads it only on manaflow-ai pushes and same-repository pull requests, and forks run on ubuntu-24.04",
+      "after_minutes": 5
+    },
     "LINUX_RUNNER": {
       "fallback": "the route-defined owned-pool or Blacksmith fallback",
       "after_minutes": 5
