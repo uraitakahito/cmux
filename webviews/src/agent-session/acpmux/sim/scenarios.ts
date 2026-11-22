@@ -85,6 +85,29 @@ export const SCENARIOS: Record<string, () => SimScenario> = {
     return b.turnEnd().build();
   },
 
+  // Leo, 2026-11-22 08:29Z (ST-02, his screenshot 1159): "this one seems to have an unnecessary gap due to being a
+  // recieved message. these aren't categorized properly under our tool call formatting." A running turn receives
+  // another agent's message and sends one, between its calls and around a reply, then ends: the received and
+  // "Sent to" rows are activity rows, each standing the gap a tool row stands in its place at every step.
+  "received-sent-as-activity": () => {
+    const b = sim(
+      "received-sent-as-activity",
+      "A running turn receives another agent's message and sends one between calls and after a reply, then ends.",
+    );
+    b.prompt("Map all chat stream edge cases with your helper.");
+    b.think("Checking who owns chat-scenarios.");
+    b.tool("rg -n chat-scenarios ~/notes", { ms: 600 });
+    b.message("chat-scenarios: no lane of mine holds it; it's yours.", { fromName: "claude-sr2-coord" });
+    b.tool("acpmux send map-edge-cases 'claude-sr2-coord says chat-scenarios is ours; carry on.'", { ms: 500 });
+    b.tool("rg -n 'transcript oddities' docs", { ms: 400 });
+    b.say("Got it, thanks. My helper owns chat-scenarios, covering the stream edge cases as well as the oddities.");
+    b.message("Prioritize visible cmux under load: finished.", { fromName: "visible-under-load" });
+    b.tool("acpmux send visible-under-load 'Keep going; send me the numbers.'", { ms: 500 });
+    b.tool("git status --short", { ms: 300 });
+    b.say("Both helpers have their next steps.");
+    return b.turnEnd().build();
+  },
+
   "background-task": () => {
     const b = sim(
       "background-task",

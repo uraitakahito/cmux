@@ -160,6 +160,37 @@ export class SimBuilder {
     return this.started(300);
   }
 
+  /** Another agent's message steered into the running turn (acpmux's `steer: true` `agent_message`): it opens no turn. */
+  message(value: string, { fromName = "other-lane", after = 400 } = {}): this {
+    const fromSessionId = "sim-0000-0000-0000-0000000000bb";
+    return this.record(
+      "mux",
+      "user_message",
+      {
+        text: value,
+        steer: true,
+        turnId: this.turnId,
+        promptId: `${this.promptId}-steer-${this.seq + 1}`,
+        client: "acpmux-peer#sim",
+        _meta: {
+          provenance: { kind: "agent_message", from: "fromAgent", fromName, fromSessionId, to: this.sessionId },
+          _acpmuxMessage: {
+            message: {
+              at: this.now + after,
+              messageId: `sim-msg-${this.seq + 1}`,
+              receiverId: this.sessionId,
+              recordSenderCopy: false,
+              sender: { label: fromName, name: fromName, sessionId: fromSessionId },
+              text: value,
+            },
+          },
+        },
+      },
+      after,
+      `message from ${fromName}: ${value.slice(0, 40)}`,
+    );
+  }
+
   /** A thought, streamed in `chunks` deltas `chunkMs` apart. */
   think(value: string, { chunks = 3, chunkMs = 120, after = 400 } = {}): this {
     chunked(value, chunks).forEach((part, index) =>

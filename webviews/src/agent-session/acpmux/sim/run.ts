@@ -12,7 +12,8 @@
 import { AcpmuxDirectClient, type EventRecord } from "../direct";
 import { turnViewFrom, type TurnView } from "../conversation/turns";
 import { layoutConversation, type AcpmuxRow, type AcpmuxSnapshot, type ConversationLayout } from "../model";
-import { ROW_GAP_LOOKS, TRANSCRIPT_BLOCK_GAP, TRANSCRIPT_TURN_GAP } from "../transcriptGrid";
+import { acpmuxSendCall } from "../conversation/acpmuxSends";
+import { MARK_STEP, ROW_GAP_LOOKS, TRANSCRIPT_BLOCK_GAP, TRANSCRIPT_TURN_GAP, transcriptGap } from "../transcriptGrid";
 import type { SimScenario, SimStep } from "./script";
 
 /** One drawn row as a probe sees it. */
@@ -31,6 +32,12 @@ export type RowProbe = {
   opens?: boolean;
   /** The opening row is another agent's line (a notice or message), not the person's prompt. */
   received?: boolean;
+  /** Another agent's message the turn received after its opening row (`received`), or a send to one (`sent`): an
+   *  activity row, which stands `toolGap` (ST-02). */
+  message?: "received" | "sent";
+  /** The gap a tool row would stand in this row's place, under the same drawn row (transcriptGrid.ts transcriptGap
+   *  over MARK_STEP). Set on `message` rows. */
+  toolGap?: number;
   /** The row is the turn's header ("Working for" / "Worked for"), or, before it has one, its first row under the prompt. */
   head?: boolean;
   text?: string;
@@ -122,6 +129,11 @@ const foldOf = (row: AcpmuxRow): string => {
   return "";
 };
 const opensTurn = (row: AcpmuxRow) => row.kind === "user" && row.incoming?.kind !== "hidden";
+/// A tool run whose every call sends another agent a message (`acpmux send`): its "Sent to" line.
+const isSendRow = (row: AcpmuxRow) =>
+  row.kind === "activity" &&
+  (row.items ?? []).some((item) => item.tool) &&
+  (row.items ?? []).every((item) => !item.tool || acpmuxSendCall(item.tool) !== undefined);
 const isHeader = (row: AcpmuxRow) => row.kind === "worked" || (row.kind === "working" && row.below !== true);
 const textOf = (row: AcpmuxRow) => (typeof row.text === "string" ? row.text.slice(0, 80) : undefined);
 
@@ -159,6 +171,8 @@ export function createSimulation(scenario: SimScenario, options: SimOptions = {}
   let prevRows: readonly AcpmuxRow[] = [];
   let prevProbeAt: (RowProbe | undefined)[] = [];
   const headAt = new Map<number, number>();
+  // Each turn's opening row (its prompt or the message that started it); a message steered in later opens nothing.
+  const openerOf = new Map<number, string>();
   const rowTurn = new Map<string, number>();
   const traces: StepTrace[] = [];
   const violations: Violation[] = [];
@@ -248,8 +262,23 @@ export function createSimulation(scenario: SimScenario, options: SimOptions = {}
       if (measured ? !measured[at] : layout.heights[at] === 0) continue;
       const probe: RowProbe = { id: row.id, kind: row.kind, turn: own, gap: layout.gaps?.[at] ?? 0, fold };
       if (isLive(row)) probe.live = true;
-      if (opensTurn(row)) probe.opens = true;
-      if (opensTurn(row) && (row.incoming || row.received)) probe.received = true;
+      if (opensTurn(row) && !openerOf.has(own)) openerOf.set(own, row.id);
+      const opens = opensTurn(row) && openerOf.get(own) === row.id;
+      if (opens) probe.opens = true;
+      if (opens && (row.incoming || row.received)) probe.received = true;
+      const message =
+        row.kind === "user" && !opens && (row.incoming || row.received)
+          ? "received"
+          : isSendRow(row)
+            ? "sent"
+            : undefined;
+      if (message) {
+        probe.message = message;
+        let aboveAt = at - 1;
+        while (aboveAt >= 0 && layout.heights[aboveAt] === 0) aboveAt -= 1;
+        if (aboveAt >= 0 && layout.marks)
+          probe.toolGap = transcriptGap(layout.marks[aboveAt]!, MARK_STEP) * (layout.scale ?? 1);
+      }
       // The turn's head: its header line, or the first row under its opening row.
       if (!headAt.has(own) && ((prevDrawn?.opens && prevDrawn.turn === own) || isHeader(row))) {
         probe.head = true;
