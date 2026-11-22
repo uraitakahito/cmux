@@ -1420,6 +1420,12 @@ final class TerminalViewController: UIViewController, UIScrollViewDelegate {
         return parts.joined(separator: " | ")
     }
 
+    /// DEBUG bench (`tuipan-paged`): the page is at the oldest row held
+    /// (its top, or the rubber band past it): a reader here waits for older rows.
+    var debugAtOldestRowHeld: Bool {
+        !model.isTUI && scrollView.contentOffset.y <= -scrollView.contentInset.top + 1
+    }
+
     /// DEBUG diagnostics for the demo timeline.
     var debugState: String {
         let grid = surface.grid
