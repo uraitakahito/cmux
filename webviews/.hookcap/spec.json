@@ -1,0 +1,6 @@
+{ "envs": [["dark","none"],["light","none"]],
+  "shots": [
+    {"name":"hook-line","entry":"agent-pane.hook-continue","variant":"line","width":640,"height":340,"deviceScaleFactor":2,"arms":{"now":""}},
+    {"name":"hook-divider","entry":"agent-pane.hook-continue","variant":"divider","width":640,"height":340,"deviceScaleFactor":2,"arms":{"now":""}},
+    {"name":"hook-chip","entry":"agent-pane.hook-continue","variant":"chip","width":640,"height":340,"deviceScaleFactor":2,"arms":{"now":""}}
+  ] }
