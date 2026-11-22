@@ -141,6 +141,10 @@ struct SidebarStickyHeaderTests {
         for row in bench.list.displayed.rows.prefix(40) {
             #expect(abs(row.y * scale - (row.y * scale).rounded()) < 0.001, "\(row.key) at y \(row.y) on the \(scale)x pixel grid")
         }
+        do {
+            let m = bench.list.metrics, st = SidebarLayoutMetrics.standard
+            Issue.record("DIAG4 scale \(bench.list.window?.backingScaleFactor ?? -1) list.metrics top \(m.topPadding) row \(m.rowHeight) gap \(m.rowSpacing) hdr \(m.sectionHeaderHeight) | standard top \(st.topPadding) row \(st.rowHeight) gap \(st.rowSpacing) hdr \(st.sectionHeaderHeight) | rows \(bench.list.displayed.rows.prefix(3).map { "\($0.key) y\($0.y) h\($0.height)" }) | density \(SidebarDensityTokens.density) tokens \(Metrics.tokens.id) space2 \(Metrics.space2)")
+        }
         #expect(abs(after.row.y - Self.top(bench)) < 0.5, "the collapsed header is at its own place, at the visible top")
         #expect(after.view.frame == bench.list.frame(for: after.row))
         #expect(abs(after.view.frame.minY - bench.clip.bounds.minY - onScreen) < 0.5, "the header did not move on screen")
