@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 661,
+  "count": 662,
   "sections": [
     {
       "id": "general",
@@ -5017,6 +5017,14 @@
           "kind": "string_list",
           "default": [],
           "group": "Opening Links"
+        },
+        {
+          "key": "terminal.predictiveLocalEcho",
+          "title": "Predictive Local Echo",
+          "help": "Shows characters you type in a terminal on another machine right away when the link is slow, underlined until the remote confirms them. Local terminals, password prompts and full-screen programs are never predicted.",
+          "kind": "toggle",
+          "default": true,
+          "group": "Typing"
         },
         {
           "key": "terminal.term",
