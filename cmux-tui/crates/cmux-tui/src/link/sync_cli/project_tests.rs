@@ -73,3 +73,15 @@ fn what_a_server_serves_reads_back_as_written() {
     let unnamed = ServerRecord { machine: String::new(), ..served };
     assert_eq!(ServerRecord::decode(&unnamed.encode()), Some(unnamed));
 }
+
+#[test]
+fn the_ready_line_splits_the_gate_into_listing_encoding_and_mount() {
+    let timing = ready_timing(21_592, 900, 950, 2_000_000, 2_100);
+    assert_eq!(timing["entries"], 21_592);
+    assert_eq!(timing["listed_ms"], 900);
+    assert_eq!(timing["encoded_ms"], 950);
+    assert_eq!(timing["manifest_bytes"], 2_000_000);
+    assert_eq!(timing["ready_ms"], 2_100);
+    // One line in the log, for the start matrix to read back.
+    assert!(!timing.to_string().contains('\n'));
+}
