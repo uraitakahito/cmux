@@ -9,7 +9,8 @@
 import { componentEntry } from "../gallery/format";
 import type { ComponentVariant } from "../gallery/format";
 import type { Play } from "../gallery/play";
-import { AlertCircle } from "../agent-session/acpmux/conversation/icons";
+import { TurnFooter } from "../agent-session/acpmux/conversation/TurnRows";
+import { TurnActionsContext } from "../agent-session/acpmux/conversation/turnActions";
 import { HarnessHealthNotice } from "../agent-session/acpmux/HarnessHealthNotice";
 import { HostError } from "../agent-session/acpmux/HostError";
 import { NoticeSlot } from "../agent-session/acpmux/NoticeSlot";
@@ -20,6 +21,20 @@ type Kind = "turn" | "host" | "signin" | "start";
 type Props = { kind: Kind; layout: FailureCardLayout | "now" };
 
 const noop = () => undefined;
+
+/// A failed turn whose agent process quit, as acpmux records its summary row.
+const FAILED_TURN = {
+  id: "summary-2",
+  version: 1,
+  at: Date.UTC(2026, 10, 22, 3, 12),
+  kind: "turnSummary" as const,
+  seq: 2,
+  status: "failed" as const,
+  durationMs: 41_000,
+  error: "claude-agent-acp exited with code 137",
+  prompt: "Fix the login bug",
+  retryRowId: "user-1",
+};
 
 const COPY: Record<Kind, { title: string; cause: string; fix: string; log: string }> = {
   turn: {
@@ -71,22 +86,11 @@ function Now({ kind }: { kind: Kind }) {
         />
       </NoticeSlot>
     );
-  // The turn card as TurnRows.tsx TurnFailure draws the agentExited card (its markup, without the pane).
+  // The real turn footer (TurnRows.tsx TurnFooter) over a failed turn whose agent quit (agent-exited).
   return (
-    <div className="cv-turn-note cv-turn-error cv-turn-error--card" data-failure-kind="agentExited">
-      <span className="cv-turn-error__cause">
-        <AlertCircle size={16} className="cv-turn-error__icon" />
-        <span className="text-fg">Claude Code quit before it finished this turn.</span>
-      </span>
-      <span className="cv-turn-error__actions">
-        <button type="button" className="cv-turn-auth-action cv-turn-error__primary">
-          Continue
-        </button>
-        <details className="cv-turn-error__details">
-          <summary className="cv-turn-note__summary">Details</summary>
-        </details>
-      </span>
-    </div>
+    <TurnActionsContext.Provider value={{ retry: noop }}>
+      <TurnFooter row={FAILED_TURN as never} />
+    </TurnActionsContext.Provider>
   );
 }
 
@@ -138,11 +142,17 @@ export default componentEntry<Props>({
   id: "ui.failure-card",
   title: "Failure card",
   area: "UI primitives",
+  pane: true,
   height: 160,
   widths: { narrow: 360, normal: 520, wide: 720 },
   covers: ["ui/FailureCard.tsx"],
   keywords: ["error", "failure", "repair", "sign in", "install", "reconnect", "retry", "notice"],
   load: async () => FailureGallery,
-  styles: () => Promise.all([import("../agent-session/acpmux/styles.css"), import("./ui.css")]),
+  styles: () =>
+    Promise.all([
+      import("../agent-session/acpmux/styles.css"),
+      import("../agent-session/acpmux/conversation/conversation.css"),
+      import("./ui.css"),
+    ]),
   variants,
 });
