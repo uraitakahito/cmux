@@ -1,0 +1,41 @@
+{
+  "envs": [["light", "none"], ["dark", "none"]],
+  "shots": [
+    {
+      "name": "chat-search",
+      "entry": "agent-pane.all-chats-list",
+      "variant": "search-empty",
+      "width": 720,
+      "height": 460,
+      "clip": ".nt-chats-empty-state",
+      "arms": {"now": "", "contextual": ""},
+      "armQuery": {
+        "contextual": {"exp": "empty-state-context", "arm": "contextual"}
+      }
+    },
+    {
+      "name": "palette-no-results",
+      "entry": "agent-pane.composer-plus-menu",
+      "variant": "no-results",
+      "width": 520,
+      "height": 560,
+      "clip": ".acpmux-palette-empty-state",
+      "arms": {"now": "", "contextual": ""},
+      "armQuery": {
+        "contextual": {"exp": "empty-state-context", "arm": "contextual"}
+      }
+    },
+    {
+      "name": "empty-chat-starts",
+      "entry": "agent-pane.empty-state",
+      "variant": "contextual-starts",
+      "width": 720,
+      "height": 420,
+      "clip": ".acpmux-empty",
+      "arms": {"now": "", "contextual": ""},
+      "armQuery": {
+        "contextual": {"exp": "empty-state-context", "arm": "contextual"}
+      }
+    }
+  ]
+}
