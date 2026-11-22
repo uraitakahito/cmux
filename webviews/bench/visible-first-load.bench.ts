@@ -15,7 +15,7 @@
 // Each phase is measured idle (no hogs, no churn) and loaded. The row this bench is judged by is
 // loaded keys to_frame p95.
 //   bun bench/visible-first-load.bench.ts [--chats 4] [--sessions 3000] [--hogs N] [--rate 20] [--start-every 10]
-//     [--keys 60] [--gap 90] [--rows 600] [--json out.json]
+//     [--keys 60] [--gap 90] [--rows 600] [--json out.json] [--profile] [--unminified]
 // Before and after a change, on one harness: bench/visible-first-load-ab.sh BASE.
 /// <reference types="bun" />
 import fs from "node:fs";
@@ -86,7 +86,7 @@ function printTop(profile: { nodes: any[]; samples: number[]; timeDeltas: number
     const name = `${f.functionName || "(anon)"} ${String(f.url).split("/").pop()}:${f.lineNumber}`;
     self.set(name, (self.get(name) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000);
   });
-  for (const [name, ms] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 15))
+  for (const [name, ms] of Array.from(self).sort((a, b) => b[1] - a[1]).slice(0, 15))
     console.log(`VISIBLE-FIRST-PROFILE ${Math.round(ms)} ms ${name}`);
 }
 
@@ -100,7 +100,7 @@ function stopHogs() {
 }
 
 const releases: (() => unknown)[] = [];
-const port = await servePane(DIR, {}, releases);
+const port = await servePane(DIR, { unminified: argv.includes("--unminified") }, releases);
 const browser = await chromium.launch({ headless: true, args: ["--process-per-site"] });
 const report: Record<string, unknown> = {
   chats: CHATS,

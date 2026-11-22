@@ -9,7 +9,7 @@ function fakes() {
   const lanes = {
     idle: (key: string, fn: () => void) => void idle.set(key, fn),
     flush: (key?: string) => {
-      for (const [k, fn] of [...idle]) {
+      for (const [k, fn] of Array.from(idle)) {
         if (key !== undefined && k !== key) continue;
         idle.delete(k);
         fn();
