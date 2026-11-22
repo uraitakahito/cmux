@@ -36,7 +36,11 @@ struct CEFCommitLayoutWait {
     /// (fork API 29): a DevTools evaluation would open a session (and keep the page's renderer from being shared) for a
     /// wait the display frames bound anyway.
     static func pageLaidOut(_ tab: CEFTab, _ pixels: CGSize, _ first: Bool) async -> Bool {
-        guard tab.runtime.forkFeatures.rendererPaths else { return false }
+        let features = tab.runtime.forkFeatures
+        // DIAG: why a read did not run (fork API, shim exports).
+        CEFHostView.trackerStats.commitLastRead = [Double(features.forkAPIVersion), features.shimHasRendererPaths ? 1 : 0,
+                                                   features.rendererPaths ? 1 : 0]
+        guard features.rendererPaths else { return false }
         do {
             let script = first ? watchScript(pixels) : readScript(pixels)
             let value = try await tab.evaluate(script, world: .isolated, gesture: .cmux)
