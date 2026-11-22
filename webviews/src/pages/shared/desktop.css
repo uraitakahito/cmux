@@ -274,10 +274,8 @@ body {
   border: var(--tooltip-rim-width) solid
     var(--cmux-separator, color-mix(in srgb, var(--cmux-text, CanvasText) 12%, transparent));
   border-radius: var(--tooltip-radius); /* concentric-allow: a tooltip holds text and a keycap, no buttons; the keycap nests in it */
-  background: var(--tooltip-tint);
-  -webkit-backdrop-filter: var(--tooltip-blur);
-  backdrop-filter: var(--tooltip-blur);
-  box-shadow: var(--tooltip-shadow);
+  /* Fill, frost and shadow: the tooltip is .ui-glass (Tooltip.tsx, titleTooltips.ts) and glass.css sets
+     its tokens from --tooltip-tint and --tooltip-shadow. */
   /* The host's tooltip ink (TooltipSurface.ink): the text, pushed only where a translucent tint
      needs it. */
   color: var(--cmux-tooltip-ink, var(--cmux-text, CanvasText));
@@ -339,10 +337,6 @@ body {
 
 .ui-hint {
   border-width: var(--tooltip-rim-width);
-  background: var(--tooltip-tint);
-  -webkit-backdrop-filter: var(--tooltip-blur);
-  backdrop-filter: var(--tooltip-blur);
-  box-shadow: var(--tooltip-shadow);
 }
 
 .ui-title-tooltip {
