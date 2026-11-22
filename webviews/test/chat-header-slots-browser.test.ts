@@ -48,16 +48,7 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
   const INSET = 40;
   const STRIP = 28;
 
-  const ITEMS = [
-    "summary",
-    "liveTree",
-    "presence",
-    "warning",
-    "worktree",
-    "pullRequest",
-    "needsYou",
-    "longTitle",
-  ] as const;
+  const ITEMS = ["summary", "liveTree", "presence", "warning", "worktree", "pullRequest", "needsYou", "longTitle"] as const;
   type Item = (typeof ITEMS)[number];
   const COMBOS: Item[][] = [[], ...ITEMS.map((item) => [item]), [...ITEMS]];
   const comboName = (items: readonly Item[]) =>
@@ -214,33 +205,56 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
   async function open(chat: string, items: readonly Item[], tabRow: boolean): Promise<Page> {
     const page = await browser!.newPage({ viewport: { width: WINDOW, height: 640 } });
     await installPaintedFrames(page);
-    // The worktree pill reads the folder's git status from the app (postNative `git.status`).
+    // The app's side (Swift's `agentSession` handler): the handshake names the chat; the worktree pill reads the
+    // folder's git status (postNative `git.status`); a warning chat has a tail the app kept (`chat.tail.get`), drawn
+    // while its attach is out, so the attach's failure fails the open on screen (direct.ts: "failed", the header's
+    // warning, model.ts paneHeader).
     await page.addInitScript(
-      ({ worktree }) => {
+      ({ worktree, endpoint, chat, tail }) => {
+        const posts: string[] = [];
+        (window as unknown as { __posts: string[] }).__posts = posts;
         (window as unknown as { webkit: unknown }).webkit = {
           messageHandlers: {
             agentSession: {
-              postMessage: async ({ method }: { method: string }) => ({
-                ok: true,
-                value:
-                  method === "git.status" && worktree
-                    ? {
-                        branch: "feat/stall-history",
-                        base: "main",
-                        detached: false,
-                        worktree: { main_root: "/home/dev/uploader-main" },
-                      }
-                    : null,
-              }),
+              postMessage: async ({ method }: { method: string }) => {
+                posts.push(method);
+                const value =
+                  method === "ready"
+                    ? { protocolVersion: 1, transport: "acpmux-websocket", endpoint, token: "t", sessionId: chat }
+                    : method === "git.status" && worktree
+                      ? {
+                          branch: "feat/stall-history",
+                          base: "main",
+                          detached: false,
+                          worktree: { main_root: "/home/dev/uploader-main" },
+                        }
+                      : method === "chat.tail.get" && tail
+                        ? tail
+                        : null;
+                return { ok: true, value };
+              },
             },
           },
         };
       },
-      { worktree: items.includes("worktree") },
+      {
+        worktree: items.includes("worktree"),
+        endpoint: `ws://127.0.0.1:${daemon!.port}/`,
+        chat,
+        tail: items.includes("warning")
+          ? { events: eventsFor(chat), summary: sessionFor(chat), historyExhausted: true }
+          : null,
+      },
     );
     await page.goto(url(chat));
-    if (items.includes("warning")) await page.locator(".acpmux-status").first().waitFor({ state: "attached" });
-    else await page.getByText(REPLY).waitFor();
+    try {
+      if (items.includes("warning")) await page.locator(".acpmux-status").first().waitFor({ state: "attached" });
+      else await page.getByText(REPLY).waitFor();
+    } catch (error) {
+      console.log(`chat-header-slots ${comboName(items)}: posts ${await page.evaluate(() => (window as unknown as { __posts: string[] }).__posts.join(","))}`);
+      console.log((await page.locator(".acpmux-header").first().evaluate((node) => node.outerHTML).catch(() => "no header")).slice(0, 4000));
+      throw error;
+    }
     await page.waitForFunction(
       () =>
         Boolean((window as { cmuxAcpmuxBridge?: { applyTabRow?: unknown } }).cmuxAcpmuxBridge?.applyTabRow) &&
@@ -268,14 +282,7 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
           });
         if (items.includes("needsYou"))
           bridge.applyAttentionTabs([
-            {
-              kind: "tab",
-              tabId: "t1",
-              reason: "Approve the deploy",
-              workspaceTitle: "uploader",
-              tabTitle: "deploy",
-              atMs: 1,
-            },
+            { kind: "tab", tabId: "t1", reason: "Approve the deploy", workspaceTitle: "uploader", tabTitle: "deploy", atMs: 1 },
           ]);
         const host = {
           need: 0,
@@ -316,7 +323,16 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
       items.includes("pullRequest") && ".acpmux-header-pr",
       items.includes("needsYou") && ".acpmux-needs-you-button[data-count]",
     ].filter((selector): selector is string => Boolean(selector));
-    for (const selector of ready) await page.locator(selector).first().waitFor({ state: "attached" });
+    for (const selector of ready)
+      await page
+        .locator(selector)
+        .first()
+        .waitFor({ state: "attached" })
+        .catch(async (error: unknown) => {
+          console.log(`chat-header-slots ${comboName(items)}: no ${selector}; posts ${await page.evaluate(() => (window as unknown as { __posts: string[] }).__posts.join(","))}`);
+          console.log((await page.locator(".acpmux-header").first().evaluate((node) => node.outerHTML)).slice(0, 4000));
+          throw error;
+        });
     await settle(page);
     return page;
   }
@@ -366,10 +382,9 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
         });
       const trailing = named([
         ["panel", header.querySelector(".acpmux-header-panel-toggle")],
-        ...[...header.querySelectorAll("[data-quick-action]")].map((element): [string, Element] => [
-          `quick:${element.getAttribute("data-quick-action")}`,
-          element,
-        ]),
+        ...[...header.querySelectorAll("[data-quick-action]")].map(
+          (element): [string, Element] => [`quick:${element.getAttribute("data-quick-action")}`, element],
+        ),
         ["more", header.querySelector(".acpmux-header-more")],
       ]);
       const items = named([
@@ -480,9 +495,7 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
           expect(base!.trailing.length).toBeGreaterThan(0);
           const place = (layout: Layout, panel: boolean) => ({
             shared: layout.shared,
-            tools: layout.trailing
-              .filter(([name]) => panel || name !== "panel")
-              .map(([name, b]) => [name, ...round(b)]),
+            tools: layout.trailing.filter(([name]) => panel || name !== "panel").map(([name, b]) => [name, ...round(b)]),
           });
           const moved: string[] = [];
           for (const [name, layout] of at) {
@@ -495,9 +508,7 @@ await requireBrowserLane("chat-header-slots-browser.test.ts", async () => {
             if (JSON.stringify(got) !== JSON.stringify(want))
               moved.push(`${name}: ${JSON.stringify(got)} vs ${JSON.stringify(want)}`);
           }
-          console.log(
-            `chat-header-slots ${mode} ${split} ${width}px: ${moved.length} of ${at.size - 1} combinations moved the tools`,
-          );
+          console.log(`chat-header-slots ${mode} ${split} ${width}px: ${moved.length} of ${at.size - 1} combinations moved the tools`);
           expect(moved).toEqual([]);
         });
     });
