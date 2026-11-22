@@ -1,0 +1,63 @@
+{
+ "envs": [
+  [
+   "light",
+   "none"
+  ],
+  [
+   "dark",
+   "none"
+  ]
+ ],
+ "shots": [
+  {
+   "name": "worked-now",
+   "entry": "agent-pane.worked-line",
+   "variant": "now",
+   "width": 760,
+   "height": 420
+  },
+  {
+   "name": "worked-counts",
+   "entry": "agent-pane.worked-line",
+   "variant": "counts",
+   "width": 760,
+   "height": 420
+  },
+  {
+   "name": "worked-outcome",
+   "entry": "agent-pane.worked-line",
+   "variant": "outcome",
+   "width": 760,
+   "height": 420
+  },
+  {
+   "name": "worked-sentence",
+   "entry": "agent-pane.worked-line",
+   "variant": "sentence",
+   "width": 760,
+   "height": 420
+  },
+  {
+   "name": "words-now",
+   "entry": "agent-pane.claude-code-tool-rows",
+   "variant": "words-now",
+   "width": 760,
+   "height": 300
+  },
+  {
+   "name": "words-plain",
+   "entry": "agent-pane.claude-code-tool-rows",
+   "variant": "words-plain",
+   "width": 760,
+   "height": 300
+  },
+  {
+   "name": "worked-over-background",
+   "entry": "agent-pane.worked-over-background",
+   "variant": "closed",
+   "width": 760,
+   "height": 560
+  }
+ ]
+}
