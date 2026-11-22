@@ -291,15 +291,6 @@ struct SubagentTranscriptScreen: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width - 40 } action: { contentWidth = $0 }
-            // When an answer's text arrives (the rows change) or the width or text size does:
-            // after the body, not in it.
-            .task(id: SubagentRowHeights.TaskID(rows: memo.builds, key: key, live: live)) {
-                if heights.measure(rows, key: key, live: live) {
-                    measured &+= 1
-                    probe?.tallMeasured(heights, scrolling: phase != .idle)
-                }
-            }
             .defaultScrollAnchor(.top)
             // Following a running subagent, growth keeps the end in place in the same layout pass
             // (no frame with the new row below the screen); otherwise it keeps the reader's row in
