@@ -39,7 +39,15 @@ struct CEFCommitLayoutWait {
         guard tab.runtime.forkFeatures.rendererPaths else { return false }
         do {
             let script = first ? watchScript(pixels) : readScript(pixels)
-            return try await tab.evaluate(script, world: .isolated, gesture: .cmux) == .bool(true)
+            let value = try await tab.evaluate(script, world: .isolated, gesture: .cmux)
+            // DIAG: what the last read saw (an array while not done), for `debug.cef` tracker.
+            if case .array(let seen) = value {
+                CEFHostView.trackerStats.commitLastRead = seen.map { if case .number(let n) = $0 { n } else if case .bool(let b) = $0 { b ? 1 : 0 } else { -2 } }
+                    + [pixels.width, pixels.height]
+            } else if !first {
+                CEFHostView.trackerStats.commitLastRead = [value == .bool(true) ? 7 : value == .null ? -3 : -4]
+            }
+            return value == .bool(true)
         } catch {
             CEFHostView.trackerStats.commitAnswersFailed += 1
             return false
@@ -58,11 +66,12 @@ struct CEFCommitLayoutWait {
           globalThis.__cmuxCommitLayout = watch;
           const at = () => Math.abs(innerWidth * devicePixelRatio - watch.w) <= devicePixelRatio + 1
             && Math.abs(innerHeight * devicePixelRatio - watch.h) <= devicePixelRatio + 1;
-          let left = 30;
+          watch.left = 30; watch.seen = 0;
           const step = () => {
             if (globalThis.__cmuxCommitLayout !== watch) return;
+            watch.seen++;
             if (at()) { requestAnimationFrame(() => { watch.done = true; }); return; }
-            if (--left > 0) requestAnimationFrame(step);
+            if (--watch.left > 0) requestAnimationFrame(step);
           };
           requestAnimationFrame(step);
           return false;
@@ -76,7 +85,9 @@ struct CEFCommitLayoutWait {
         return """
         (() => {
           const watch = globalThis.__cmuxCommitLayout;
-          return !!watch && watch.w === \(width) && watch.h === \(height) && watch.done === true;
+          if (!!watch && watch.w === \(width) && watch.h === \(height) && watch.done === true) return true;
+          return [watch ? 1 : 0, watch ? watch.w : -1, watch ? watch.h : -1, innerWidth * devicePixelRatio,
+                  innerHeight * devicePixelRatio, watch ? watch.left : -1, watch ? watch.seen : -1];
         })()
         """
     }

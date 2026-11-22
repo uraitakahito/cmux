@@ -65,6 +65,8 @@ public nonisolated struct CEFTrackerStats: Equatable, Sendable {
     public var commitAnswersLate = 0
     public var commitAnswersFailed = 0
     public var commitAnswerSeconds = 0.0
+    /// DIAG: the last read's view (watch there, watch w, h, viewport w, h, frames left, frames seen, asked w, h).
+    public var commitLastRead: [Double] = []
 
     public init() {}
 
@@ -72,6 +74,7 @@ public nonisolated struct CEFTrackerStats: Equatable, Sendable {
     /// each counter over it (scripts/cmux-next/pane-perf-terminal.py --browser).
     public var reportFields: [String: Double] {
         perPageHosting.merging(fieldsWithoutPages) { _, counter in counter }
+            .merging(Dictionary(uniqueKeysWithValues: commitLastRead.enumerated().map { ("commit_read_\($0.offset)", $0.element) })) { a, _ in a }
     }
 
     /// Per shown page window, hosted (1) or not (0), by `hosted.<tab id>[.devtools]` (`CEFEngine.hostedPageFields`).

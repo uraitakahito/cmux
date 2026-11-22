@@ -958,6 +958,9 @@ def main():
                     if opts.browser and step not in ("close", "close-down", "column-close", "unzoom", "window-unzoom", "page-close"):
                         focus_page()  # each pair starts on the Chromium pane
                     run = measure(f"{panes:>2}p {step} #{index}", step)
+                    if opts.browser and step in ("zoom", "close"):
+                        tracker = (rpc('debug.cef') or {}).get('tracker') or {}
+                        print(f"    commit_last_read {[tracker.get(f'commit_read_{i}') for i in range(9)]}", flush=True)
                     run.update(layout=label, panes=panes, round=index)
                     report["runs"].append(run)
                     if step in WINDOW_ACTIONS and run["error"]:
