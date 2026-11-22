@@ -115,6 +115,7 @@ mod transcript_seq_tests;
 pub(crate) use fork::offers_fork;
 pub mod created_by;
 mod fork_at;
+pub mod fork_subagent;
 pub(crate) mod fork_before;
 pub(crate) mod fork_cancel;
 mod fork_transcript_auth;
