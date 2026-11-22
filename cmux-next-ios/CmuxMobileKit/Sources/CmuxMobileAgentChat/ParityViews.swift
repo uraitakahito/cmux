@@ -308,18 +308,6 @@ struct SubagentTranscriptScreen: View {
             .defaultScrollAnchor(follow.sizeChangeAnchor(running: running) == .bottom ? .bottom : .top, for: .sizeChanges)
             .scrollPosition($position)
             .onScrollPhaseChange { _, new in phase = new }
-            .onScrollGeometryChange(for: TranscriptEnd.self) { geometry in
-                // In content coordinates: the bottom inset counts as seen, as at rest on the end.
-                // Within 60 pt of the end counts as on it (a fling that stops just short while a row lands).
-                TranscriptEnd(atEnd: geometry.visibleRect.maxY >= geometry.contentSize.height - 60, height: geometry.contentSize.height,
-                              gap: probe == nil ? 0 : geometry.contentSize.height - geometry.visibleRect.maxY)
-            } action: { old, new in
-                if let probe, follow.follows, running, phase == .idle { probe.sample(gap: new.gap, grew: new.height > old.height) }
-                if follow.changed(atEnd: new.atEnd, grew: new.height > old.height, scrolling: phase == .interacting || phase == .decelerating,
-                                  running: running) {
-                    position.scrollTo(edge: .bottom)
-                }
-            }
             .overlay(alignment: .topLeading) {
                 if let probe {
                     VStack(alignment: .leading, spacing: 0) {
