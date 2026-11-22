@@ -6,6 +6,8 @@ import { BoltIcon } from "./BoltIcon";
 import { COMPOSER_LABELS } from "./composerModel";
 import { useT } from "./i18n";
 import { isFastCommand, shownName, type SlashCommand, type SlashMatch } from "./slashCommands";
+import { experimentArm } from "../../experiments/experiment";
+import { composerOutcomeHints } from "./composerOutcomeHints.experiment";
 import {
   SLASH_MAX_VIEWPORT_PX,
   SLASH_ROW_PX,
@@ -41,6 +43,8 @@ export function SlashMenu({
   onPick(command: SlashCommand): void;
 }) {
   const t = useT();
+  const outcomeArm = experimentArm(composerOutcomeHints);
+  const showOutcomeHints = outcomeArm === "outcomes";
   const list = useRef<HTMLDivElement>(null);
   // Above the composer's box, or past the window's edge when the pane has no room there (cx-6k6cg).
   // The list draws out of the box (backdropLayer.tsx): the box is what it stands beside.
@@ -189,16 +193,31 @@ export function SlashMenu({
                 {sourceTag(match)}
               </span>
             )}
-            {highlighted && (
+            {showOutcomeHints ? (
               <span className="acpmux-slash-description" data-popup-detail>
                 {describe(match)}
               </span>
+            ) : highlighted ? (
+              <span className="acpmux-slash-description" data-popup-detail>
+                {describe(match)}
+              </span>
+            ) : null}
+            {showOutcomeHints && highlighted && (
+              <kbd className="acpmux-slash-keycap" data-popup-skip>
+                {slashKeycap(match.command)}
+              </kbd>
             )}
           </>
         );
       }}
     />
   );
+}
+
+function slashKeycap(command: SlashCommand): string {
+  if (command.source === "skill" || command.source === "prompt") return "Insert";
+  if (command.source === "cmux") return "Run";
+  return "↩";
 }
 
 function Highlighted({ name, ranges }: { name: string; ranges: [number, number][] }) {

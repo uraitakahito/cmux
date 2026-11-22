@@ -107,6 +107,7 @@ import { composerV2Look } from "../agent-session/acpmux/composerV2.experiment";
 import { composerShellLook } from "../agent-session/acpmux/composer/shellLook.experiment";
 import { composerFooterControls } from "../agent-session/acpmux/composer/footerControls.experiment";
 import { composerEmptyHeight } from "../agent-session/acpmux/composer/emptyHeight.experiment";
+import { composerOutcomeHints } from "../agent-session/acpmux/composerOutcomeHints.experiment";
 import type { Experiment } from "./experiment";
 
 export const EXPERIMENTS: readonly Experiment[] = [
@@ -221,6 +222,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
   composerShellLook,
   composerFooterControls,
   composerEmptyHeight,
+  composerOutcomeHints,
 ];
 
 export function experimentById(id: string): Experiment | undefined {
