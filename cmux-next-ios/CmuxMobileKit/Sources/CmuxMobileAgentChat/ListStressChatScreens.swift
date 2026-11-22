@@ -140,8 +140,14 @@ enum ListStressChatScreens {
                 continue
             }
             if giant, index == 1 {
-                store.apply(.subagentUpdate(subagentID: transcriptID,
-                                            .agentMessageChunk(text: MockStressContent.giantPrompt(index), messageId: "rig-giant")))
+                // DIAG: the same 240 lines as 8 answers of 30 lines (each under a layer's size limit).
+                let lines = MockStressContent.giantPrompt(index).components(separatedBy: "\n")
+                for part in 0..<8 {
+                    store.apply(.subagentUpdate(subagentID: transcriptID,
+                                                .agentMessageChunk(text: lines[(part * 30)..<min((part + 1) * 30, lines.count)].joined(separator: "\n"),
+                                                                   messageId: "rig-giant-\(part)")))
+                    store.apply(.subagentUpdate(subagentID: transcriptID, .agentThoughtChunk(text: "part \(part)")))
+                }
                 continue
             }
             store.apply(.subagentUpdate(subagentID: transcriptID, item(index)))
