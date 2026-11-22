@@ -73,7 +73,18 @@ await requireBrowserLane("chat-sim-browser.test.ts", async () => {
       console.log(JSON.stringify(rows, null, 1));
     });
 
-  for (const name of dumpAt ? [] : names)
+  // `CHAT_SIM_SCAN=scenario[,scenario]`: prints the blank bands over one-line rows (harness `scan`).
+  const scan = process.env.CHAT_SIM_SCAN?.split(",");
+  for (const name of scan ?? [])
+    test(`chat simulator in Chrome: blank bands over one-line rows in ${name}`, async () => {
+      const found = await page!.evaluate(
+        (name) => (window as unknown as { __chatSim: { scan(name: string): Promise<unknown> } }).__chatSim.scan(name),
+        name,
+      );
+      console.log(JSON.stringify(found, null, 1));
+    });
+
+  for (const name of dumpAt || scan ? [] : names)
     test(`chat simulator in Chrome: ${name} keeps rules a and b`, async () => {
       const result = (await page!.evaluate(
         (name) => (window as unknown as { __chatSim: { run(name: string): Promise<unknown> } }).__chatSim.run(name),
