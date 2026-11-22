@@ -340,6 +340,8 @@
 {"file":"agent-session/acpmux/started/StartedSessionCard.tsx","kind":"raw-button","count":2}
 {"file":"agent-session/acpmux/startFolder.tsx","kind":"raw-button","count":4}
 {"file":"agent-session/acpmux/StartRecovery.galleryScene.tsx","kind":"raw-button","count":2}
+{"file":"agent-session/acpmux/statusIsland/statusIsland.css","kind":"own-shell","count":1}
+{"file":"agent-session/acpmux/statusIsland/StatusIsland.tsx","kind":"raw-button","count":5}
 {"file":"agent-session/acpmux/styles.css","kind":"own-shell","count":15}
 {"file":"agent-session/acpmux/subagents/AgentCard.css","kind":"own-shell","count":1}
 {"file":"agent-session/acpmux/subagents/AgentLine.tsx","kind":"raw-button","count":2}
