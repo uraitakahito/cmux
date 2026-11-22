@@ -11,6 +11,7 @@
 //   keys:   keydown to the next frame (to_frame) and to the page's first listener (to_listener), typing
 //   scroll: the frame intervals while the transcript scrolls by wheel
 //   frames: the frame intervals while nothing is asked of the page but the churn runs (what Leo watches)
+//   main:   main-thread task and script ms per second, all agent pages and the focused one (CDP metrics)
 // Each phase is measured idle (no hogs, no churn) and loaded. The row this bench is judged by is
 // loaded keys to_frame p95.
 //   bun bench/visible-first-load.bench.ts [--chats 4] [--sessions 3000] [--hogs N] [--rate 20] [--start-every 10]
@@ -148,6 +149,31 @@ try {
     };
     return stats(await frameIntervals(focused, 2500, wheel));
   };
+  // Main-thread time every agent page spent (CDP Performance.getMetrics), per second of the phase: what the
+  // change removes, whatever the host's core count does to frame cadence.
+  const cdps = await Promise.all(pages.map((page) => context.newCDPSession(page)));
+  await Promise.all(cdps.map((cdp) => cdp.send("Performance.enable")));
+  const busy = async () => {
+    const all = await Promise.all(cdps.map((cdp) => cdp.send("Performance.getMetrics")));
+    const pick = (m: { metrics: { name: string; value: number }[] }, name: string) =>
+      m.metrics.find((x) => x.name === name)?.value ?? 0;
+    return {
+      at: performance.now(),
+      task: all.map((m) => pick(m, "TaskDuration")),
+      script: all.map((m) => pick(m, "ScriptDuration")),
+    };
+  };
+  const perSecond = (a: Awaited<ReturnType<typeof busy>>, b: Awaited<ReturnType<typeof busy>>) => {
+    const secs = (b.at - a.at) / 1000;
+    const ms = (xs: number[], ys: number[], i?: number) =>
+      Math.round(((i === undefined ? ys.reduce((t, y, j) => t + y - xs[j]!, 0) : ys[i]! - xs[i]!) * 1000) / secs);
+    return {
+      task_ms_per_s: ms(a.task, b.task),
+      script_ms_per_s: ms(a.script, b.script),
+      focused_task_ms_per_s: ms(a.task, b.task, 0),
+      focused_script_ms_per_s: ms(a.script, b.script, 0),
+    };
+  };
   const phase = async (loaded: boolean) => {
     let churn: Promise<unknown>[] = [];
     if (loaded) {
@@ -163,10 +189,12 @@ try {
       await focused.waitForTimeout(1500);
     }
     try {
+      const from = await busy();
       const frames = stats(await frameIntervals(focused, 3000));
       const keys = await typing();
       const scrolled = await scroll();
-      return { frames, keys, scroll: scrolled, churn: loaded ? await Promise.all(churn) : null };
+      const main = perSecond(from, await busy());
+      return { frames, keys, scroll: scrolled, main, churn: loaded ? await Promise.all(churn) : null };
     } finally {
       stopHogs();
     }
@@ -177,7 +205,8 @@ try {
     console.log(
       `VISIBLE-FIRST ${label} keys.to_frame p50 ${r.keys.to_frame?.p50_ms} p95 ${r.keys.to_frame?.p95_ms} max ${r.keys.to_frame?.max_ms}` +
         ` | to_listener p95 ${r.keys.to_listener?.p95_ms} | scroll frame p50 ${r.scroll.p50} p95 ${r.scroll.p95} max ${r.scroll.max}` +
-        ` | idle-watch frame p95 ${r.frames.p95} max ${r.frames.max}`,
+        ` | idle-watch frame p95 ${r.frames.p95} max ${r.frames.max}` +
+        ` | main-thread all pages task ${r.main.task_ms_per_s} script ${r.main.script_ms_per_s} ms/s, focused task ${r.main.focused_task_ms_per_s} script ${r.main.focused_script_ms_per_s} ms/s`,
     );
   row("idle", report.idle);
   row("loaded", report.loaded);
