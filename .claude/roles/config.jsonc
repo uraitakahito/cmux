@@ -2,9 +2,10 @@
 {
   // roster push が、push の前に流す確かめ（書き方は roster の docs-site の設定のページの「push の前の確かめ」）。
   // CI（ci.yml の static-preflight）の中で手元で速く流せる物。verify-local は差分で確かめを選ぶので、--all で CI と同じ全部を流す。
-  // 入れない物: scripts/ci/guards-local.sh（初めの回に pip で依存を取りに行き、網に依る）・Swift の build と試験・web（bun と Playwright）。
+  // 入れない物: scripts/ci/guards-local.sh（手を入れていない origin/main の木でも、手元で 189 段のうち 8 段が落ちる（上流の CI の runner の取り決めを見る段）。1 回 3 分ほど。
+  // 入れると、どの push も止まる。初めの回は pip で依存を取りに行く）・Swift の build と試験・web（bun と Playwright）。
   // roster push は origin/main のこの欄を読むので、変えた一覧は merge の後から効く。
-  // 長さ（2026-11-28 に一時の worktree で測った）: verify-local --all 9 秒（16 の確かめ）・check-agent-hook-docs 1 秒未満。
+  // 長さ（2026-11-28 に一時の worktree で測った）: verify-local --all 9〜20 秒（16 の確かめ）・check-agent-hook-docs 1 秒未満。
   "push": {
     "checks": [
       {
