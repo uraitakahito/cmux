@@ -193,9 +193,12 @@ cmux NIGHTLY, RC or release app, or reports Computer Use unavailable and
 installs, launches and prompts for nothing. This requires a Rust
 toolchain on the build machine:
 
-- local dev: install via [rustup](https://rustup.rs) (or
-  `brew install rustup && rustup-init`); `rustup` also lets the script add the
-  `aarch64-apple-darwin`/`x86_64-apple-darwin` targets it needs
+- local dev: install via [rustup](https://rustup.rs), or with
+  `brew install rustup`. Homebrew's rustup is keg-only and ships no
+  `rustup-init`: add `"$(brew --prefix rustup)/bin"` to `PATH` in your shell
+  profile (e.g. `~/.zshrc`), open a new shell, then run
+  `rustup default stable`. `rustup` also lets the script add
+  the `aarch64-apple-darwin`/`x86_64-apple-darwin` targets it needs
 - CI: `scripts/install-rust-ci.sh`
 
 The pinned source is cached under `~/Library/Caches/cmux/cmux-cua`; after
